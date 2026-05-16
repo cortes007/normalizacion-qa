@@ -1,0 +1,75 @@
+{
+  "_comentario": "Mapeo de tablas PostgreSQL a colecciones MongoDB. Define cómo se transforma el modelo relacional al documental.",
+
+  "colecciones": {
+
+    "libros": {
+      "_descripcion": "Un documento por libro, embebiendo autor, editorial y género.",
+      "fuente_principal": "libros",
+      "joins": ["autores", "editoriales", "generos"],
+      "campos": {
+        "_id":               {"origen": "libros.id_libro",          "tipo": "int"},
+        "titulo":            {"origen": "libros.titulo",            "tipo": "string"},
+        "fecha_publicacion": {"origen": "libros.fecha_publicacion", "tipo": "string (ISO)"},
+        "autor":             {"origen": "autores.nombre",           "tipo": "string"},
+        "editorial": {
+          "nombre":  {"origen": "editoriales.nombre", "tipo": "string"},
+          "ciudad":  {"origen": "editoriales.ciudad",  "tipo": "string"}
+        },
+        "genero": {
+          "principal": {"origen": "generos.nombre",    "tipo": "string"},
+          "subgenero": {"origen": "generos.subgenero", "tipo": "string"}
+        }
+      }
+    },
+
+    "sedes": {
+      "_descripcion": "Un documento por sede con su inventario de libros embebido como array.",
+      "fuente_principal": "sedes",
+      "joins": ["inventario_sedes"],
+      "campos": {
+        "_id":       {"origen": "sedes.id_sede",    "tipo": "int"},
+        "nombre":    {"origen": "sedes.nombre",     "tipo": "string"},
+        "ubicacion": {"origen": "sedes.ubicacion",  "tipo": "string"},
+        "inventario": {
+          "_tipo": "array",
+          "fuente": "inventario_sedes",
+          "filtro": "inventario_sedes.id_sede = sedes.id_sede",
+          "campos": {
+            "titulo":   {"origen": "inventario_sedes.titulo_libro", "tipo": "string"},
+            "cantidad": {"origen": "inventario_sedes.cantidad",     "tipo": "int"}
+          }
+        }
+      }
+    },
+
+    "prestamos": {
+      "_descripcion": "Un documento por préstamo. El correo del usuario es anonimizado (SHA-256). Los libros prestados se embeben como array.",
+      "fuente_principal": "prestamos",
+      "joins": ["usuarios", "detalle_prestamo"],
+      "seguridad": {
+        "campo":   "usuarios.correo",
+        "metodo":  "SHA-256",
+        "campo_destino": "usuario.correo_hash"
+      },
+      "campos": {
+        "_id":         {"origen": "prestamos.id_prestamo",  "tipo": "int"},
+        "usuario": {
+          "nombre":      {"origen": "usuarios.nombre",      "tipo": "string"},
+          "correo_hash": {"origen": "hash(usuarios.correo)","tipo": "string (hex SHA-256)"}
+        },
+        "fecha_salida":     {"origen": "prestamos.fecha_salida", "tipo": "string (ISO)"},
+        "estado":           {"origen": "prestamos.estado",       "tipo": "string"},
+        "libros_prestados": {
+          "_tipo": "array",
+          "fuente": "detalle_prestamo",
+          "filtro": "detalle_prestamo.id_prestamo = prestamos.id_prestamo",
+          "campos": {
+            "titulo":   {"origen": "detalle_prestamo.titulo_libro", "tipo": "string"},
+            "id_libro": {"origen": "detalle_prestamo.id_libro",     "tipo": "int"}
+          }
+        }
+      }
+    }
+  }
+}

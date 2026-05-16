@@ -1,0 +1,75 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────
+# Docker Compose – Taller Calidad de Software | Unisabaneta
+# Servicios: PostgreSQL + MongoDB + App Python (pipeline ETL)
+#
+# Uso:
+#   docker compose up --build          # ejecutar pipeline completo
+#   docker compose up --build app      # solo el ETL (bases ya corriendo)
+# ─────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Base de datos relacional ──────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: biblioteca_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-biblioteca_db}
+      POSTGRES_USER:     ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yourpassword}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Base de datos documental ──────────────────────────────────
+  mongodb:
+    image: mongo:7
+    container_name: biblioteca_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-biblioteca_nosql}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── App Python (pipeline ETL) ─────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: biblioteca_etl
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST:     postgres
+      POSTGRES_PORT:     5432
+      POSTGRES_DB:       ${POSTGRES_DB:-biblioteca_db}
+      POSTGRES_USER:     ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yourpassword}
+      MONGO_URI:         mongodb://mongodb:27017/
+      MONGO_DB:          ${MONGO_DB:-biblioteca_nosql}
+    volumes:
+      - ./pipeline_reporte.log:/app/pipeline_reporte.log
+    restart: "no"   # corre una vez y termina
+
+volumes:
+  pg_data:
+  mongo_data:

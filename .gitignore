@@ -1,0 +1,29 @@
+# Entorno Virtual (¡Súper Importante!)
+.venv/
+venv/
+env/
+
+# Entorno y variables secretas
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs y salidas generadas
+pipeline_reporte.log
+datos_normalizados.xlsx
+
+# Archivos temporales de Excel (evita subir bloqueos de Office si abres el Excel)
+~$*.xlsx
+~$*.xls
+
+# Docker
+pg_data/
+mongo_data/
+
+# IDEs
+.vscode/
+.idea/

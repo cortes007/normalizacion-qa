@@ -1,0 +1,11 @@
+{
+  "reglas": {
+    "Reseñas_Usuarios": [
+      {"campo": "calificacion", "tipo": "numeric", "min": 1, "max": 5},
+      {"campo": "comentario",   "prohibido": ["nulo", "sin comentario"]}
+    ],
+    "Prestamos_Crudos": [
+      {"campo": "correo_usuario", "pattern": "^[a-zA-Z0-9+_.\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"}
+    ]
+  }
+}
