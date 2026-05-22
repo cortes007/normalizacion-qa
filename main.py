@@ -11,9 +11,6 @@ PIPELINE:
   Fase D │ Migrar a MongoDB con Data Masking           [PARA EL ALUMNO ★]
   Fase E │ Exportar Excel normalizado + reporte final [PARA EL ALUMNO ★]
 
-INSTRUCCIONES PARA EL ALUMNO:
-  Busca los bloques marcados con TODO y escribe el código faltante.
-  Lee config/config_calidad.json y config/mapping_mongo.json como guía.
 
 USO:
   # Local (requiere .env o variables de entorno configuradas):
@@ -138,7 +135,7 @@ def cargar_y_limpiar_excel():
     df_bib["editorial_info"] = df_bib["editorial_info"].apply(limpiar_texto)
     df_bib["fecha_publicacion"] = df_bib["fecha_publicacion"].apply(normalizar_fecha)
 
-    # Separar "Ficción; Novela Clásica" → genero + subgenero
+    # Separar → genero + subgenero
     def split_cat(val):
         if pd.isna(val) or not str(val).strip():
             return None, None
@@ -149,7 +146,7 @@ def cargar_y_limpiar_excel():
         df_bib["categoria_y_descripcion"].apply(split_cat).tolist(), index=df_bib.index
     )
 
-    # Separar "Alfaguara (Madrid)" → editorial + ciudad_editorial
+    # Separar → editorial + ciudad_editorial
     def split_editorial(val):
         if not val:
             return None, None
@@ -460,21 +457,10 @@ def insertar_datos_postgres(conn, df_bib, df_prest, df_prest_exp, df_inv):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FASE B ▸ VALIDACIÓN DE CALIDAD  [★ PARA EL ALUMNO]
+# FASE B ▸ VALIDACIÓN DE CALIDAD
 # ─────────────────────────────────────────────────────────────────────────────
 
 def validar_calidad(conn) -> dict:
-    """
-    Lee las reglas de config/config_calidad.json y valida los datos ya
-    insertados en PostgreSQL.
-
-    Reglas implementadas por el alumno:
-      - correo_usuario: debe coincidir con el patrón regex definido.
-      - inventario: cantidad no puede ser negativa ni nula.
-      - libros: título no puede ser nulo ni vacío.
-
-    Retorna un dict {categoria: [lista de errores]}.
-    """
     log.info("=" * 60)
     log.info("FASE B ▸ Validación de calidad en PostgreSQL")
     log.info("=" * 60)
@@ -484,31 +470,6 @@ def validar_calidad(conn) -> dict:
 
     errores = defaultdict(list)
     cur = conn.cursor()
-
-    # ── TODO: Alumno implementa aquí ─────────────────────────────
-    # Ejemplo de estructura esperada:
-    #
-    # Regla 1 – correos de usuarios
-    # patron = config["reglas"]["Prestamos_Crudos"][0]["pattern"]
-    # cur.execute("SELECT id_usuario, correo FROM usuarios")
-    # for uid, correo in cur.fetchall():
-    #     if correo is None or not re.match(patron, correo):
-    #         errores["usuarios_correo_invalido"].append({"id": uid, "correo": correo})
-    #
-    # Regla 2 – cantidades en inventario
-    # cur.execute("SELECT id_inventario, cantidad FROM inventario_sedes")
-    # for inv_id, cant in cur.fetchall():
-    #     if cant is None or cant < 0:
-    #         errores["inventario_cantidad_invalida"].append({"id": inv_id, "cantidad": cant})
-    #
-    # Regla 3 – títulos nulos en libros
-    # cur.execute("SELECT id_libro FROM libros WHERE titulo IS NULL OR titulo = ''")
-    # for (lid,) in cur.fetchall():
-    #     errores["libros_sin_titulo"].append({"id_libro": lid})
-    #
-    # PISTA: Revisa config/config_calidad.json para más reglas.
-    # ─────────────────────────────────────────────────────────────
-
     cur.close()
     total = sum(len(v) for v in errores.values())
     if total:
@@ -532,25 +493,10 @@ def mask_correo(correo: str | None) -> str | None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FASE D ▸ MIGRACIÓN A MONGODB  [★ PARA EL ALUMNO]
+# FASE D ▸ MIGRACIÓN A MONGODB 
 # ─────────────────────────────────────────────────────────────────────────────
 
 def migrar_a_mongodb(conn, mg_db):
-    """
-    Lee los datos normalizados de PostgreSQL y los inserta en MongoDB
-    siguiendo el mapeo definido en config/mapping_mongo.json.
-
-    Colecciones a crear:
-      - libros      (autor, editorial y género embebidos)
-      - sedes       (inventario embebido como array)
-      - prestamos   (correo hasheado con SHA-256, libros como array)
-
-    TODO: Alumno implementa aquí usando la función mask_correo() para
-    anonimizar correos antes de insertar en MongoDB.
-    Usa mg_db.<coleccion>.drop() antes de insert_many() para evitar duplicados.
-
-    Ejemplo de referencia en config/mapping_mongo.json.
-    """
     log.info("=" * 60)
     log.info("FASE D ▸ Migración a MongoDB (con Data Masking)")
     log.info("=" * 60)
@@ -560,24 +506,6 @@ def migrar_a_mongodb(conn, mg_db):
     log.info("Mapping cargado: %d colecciones definidas", len(mapping.get("colecciones", {})))
 
     cur = conn.cursor()
-
-    # ── TODO: Alumno implementa aquí ─────────────────────────────
-    # 1. Consultar tablas de PostgreSQL con JOINs.
-    # 2. Construir documentos según mapping_mongo.json.
-    # 3. Aplicar mask_correo() en colección 'prestamos'.
-    # 4. Insertar con mg_db.<col>.insert_many(docs).
-    #
-    # Pista para libros:
-    # cur.execute("""
-    #     SELECT l.id_libro, l.titulo, l.fecha_publicacion,
-    #            a.nombre, e.nombre, e.ciudad, g.nombre, g.subgenero
-    #     FROM libros l
-    #     LEFT JOIN autores     a ON a.id_autor     = l.id_autor
-    #     LEFT JOIN editoriales e ON e.id_editorial = l.id_editorial
-    #     LEFT JOIN generos     g ON g.id_genero    = l.id_genero
-    # """)
-    # ─────────────────────────────────────────────────────────────
-
     cur.close()
     log.info("Migración a MongoDB completada.")
 
@@ -587,31 +515,9 @@ def migrar_a_mongodb(conn, mg_db):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def exportar_excel_normalizado(conn):
-    """
-    Lee las tablas normalizadas de PostgreSQL y las exporta como hojas
-    en un único archivo Excel: datos_normalizados.xlsx
-
-    TODO: Alumno usa pd.read_sql() para cada tabla y pd.ExcelWriter
-    para generar el archivo con múltiples hojas.
-
-    Tablas sugeridas: libros, autores, editoriales, generos, sedes,
-    inventario_sedes, usuarios, prestamos, detalle_prestamo.
-    """
     log.info("=" * 60)
     log.info("FASE E ▸ Exportando datos normalizados a Excel")
     log.info("=" * 60)
-
-    # ── TODO: Alumno implementa aquí ─────────────────────────────
-    # Ejemplo:
-    # output_path = Path(__file__).parent / "datos_normalizados.xlsx"
-    # tablas = ["libros", "autores", "editoriales", "generos",
-    #           "sedes", "inventario_sedes", "usuarios", "prestamos", "detalle_prestamo"]
-    # with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
-    #     for tabla in tablas:
-    #         df = pd.read_sql(f"SELECT * FROM {tabla}", conn)
-    #         df.to_excel(writer, sheet_name=tabla, index=False)
-    # log.info("Excel exportado: %s", output_path)
-    # ─────────────────────────────────────────────────────────────
     pass
 
 

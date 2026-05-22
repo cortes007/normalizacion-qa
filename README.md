@@ -1,5 +1,5 @@
 # Taller Evaluativo – Calidad de Software
-**Unisabaneta | Manolo Pajaro Borras**
+**Unisabaneta**
 
 Pipeline ETL completo: limpieza de datos sucios → PostgreSQL (3FN) → MongoDB.
 
